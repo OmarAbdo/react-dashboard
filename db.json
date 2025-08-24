@@ -1,0 +1,30 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "email": "admin@example.com",
+      "password": "password",
+      "role": "admin"
+    },
+    {
+      "id": 2,
+      "email": "user@example.com",
+      "password": "password",
+      "role": "user"
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "name": "Product 1",
+      "description": "This is the first product.",
+      "price": 100
+    },
+    {
+      "id": 2,
+      "name": "Product 2",
+      "description": "This is the second product.",
+      "price": 200
+    }
+  ]
+}
