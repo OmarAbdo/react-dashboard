@@ -5,7 +5,7 @@ import { z } from 'zod';
  * This schema is used to validate product data.
  */
 export const productSchema = z.object({
-  id: z.number(),
+  id: z.coerce.number(),
   name: z.string().min(1, 'Name is required'),
   description: z.string().min(1, 'Description is required'),
   price: z.number().positive('Price must be a positive number'),

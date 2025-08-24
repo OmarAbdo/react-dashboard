@@ -12,7 +12,7 @@ interface AuthState {
 
 /**
  * A Zustand store for managing authentication state.
- * This store persists the user and token to local storage.
+ * The user object is persisted to local storage, but the token is not.
  */
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -24,7 +24,8 @@ export const useAuthStore = create<AuthState>()(
       logout: () => set({ user: null, token: null }),
     }),
     {
-      name: 'auth-storage', // name of the item in the storage (must be unique)
+      name: 'auth-storage',
+      partialize: (state) => ({ user: state.user }),
     }
   )
 );

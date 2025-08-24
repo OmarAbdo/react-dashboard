@@ -1,12 +1,9 @@
-import { queryClient } from '@/main';
-import { getProducts, getProduct } from '@/entities/product/api';
+import { queryClient } from '@/shared/api/queryClient';
+import { productsQueryOptions, productQueryOptions } from '@/entities/product/queries';
 import type { LoaderFunctionArgs } from 'react-router-dom';
 
 export const productsLoader = () => {
-  return queryClient.ensureQueryData({
-    queryKey: ['products'],
-    queryFn: getProducts,
-  });
+  return queryClient.ensureQueryData(productsQueryOptions);
 };
 
 export const productLoader = ({ params }: LoaderFunctionArgs) => {
@@ -14,8 +11,5 @@ export const productLoader = ({ params }: LoaderFunctionArgs) => {
   if (!id) {
     throw new Response('Not Found', { status: 404 });
   }
-  return queryClient.ensureQueryData({
-    queryKey: ['product', id],
-    queryFn: () => getProduct(id),
-  });
+  return queryClient.ensureQueryData(productQueryOptions(id));
 };

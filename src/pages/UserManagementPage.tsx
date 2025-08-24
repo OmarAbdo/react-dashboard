@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { z } from 'zod';
 import { userSchema, type User } from '@/shared/api/schemas/user';
-import { Button, Input, Modal } from '@/shared/ui';
+import { Button, Input, Modal, Badge } from '@/shared/ui';
 import {
   useUsersQuery,
   useCreateUserMutation,
@@ -144,7 +144,9 @@ export const UserManagementPage = () => {
                 >
                   <td className="py-3 px-6 text-left whitespace-nowrap">{user.id}</td>
                   <td className="py-3 px-6 text-left">{user.email}</td>
-                  <td className="py-3 px-6 text-center">{user.role}</td>
+                  <td className="py-3 px-6 text-center">
+                    <Badge color={user.role === 'admin' ? 'red' : 'blue'}>{user.role}</Badge>
+                  </td>
                   <td className="py-3 px-6 text-center">
                     <div className="flex item-center justify-center">
                       <Button

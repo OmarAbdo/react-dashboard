@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { PublicLayout, AdminLayout } from '@/widgets/layouts';
+import { ErrorPage } from '@/pages/ErrorPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { SuspenseProvider } from '@/app/providers/SuspenseProvider';
 import { productsLoader, productLoader } from './loaders/products';
@@ -13,6 +14,7 @@ const ProductDetailPage = lazy(() => import('@/pages/ProductDetailPage').then(mo
 const AdminDashboardPage = lazy(() => import('@/pages/AdminDashboardPage').then(module => ({ default: module.AdminDashboardPage })));
 const UserManagementPage = lazy(() => import('@/pages/UserManagementPage').then(module => ({ default: module.UserManagementPage })));
 const ProductManagementPage = lazy(() => import('@/pages/ProductManagementPage').then(module => ({ default: module.ProductManagementPage })));
+const ProfilePage = lazy(() => import('@/pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
 
 /**
  * The main router configuration for the application.
@@ -21,6 +23,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <PublicLayout />,
+    errorElement: <ErrorPage />,
     children: [
       {
         index: true,
@@ -42,7 +45,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'profile',
-        element: <div>User Profile</div>,
+        element: <SuspenseProvider><ProfilePage /></SuspenseProvider>,
       },
     ],
   },

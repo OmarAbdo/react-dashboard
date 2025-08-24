@@ -3,16 +3,20 @@ import { useLoggingMutation } from '@/shared/lib/useLoggingMutation';
 import { getProducts, getProduct, createProduct, updateProduct, deleteProduct } from './api';
 import type { Product } from '@/shared/api/schemas/product';
 
-export const useProductsQuery = () => useQuery({
+export const productsQueryOptions = {
   queryKey: ['products'],
   queryFn: getProducts,
-});
+};
 
-export const useProductQuery = (id: string) => useQuery({
+export const productQueryOptions = (id: string) => ({
   queryKey: ['product', id],
   queryFn: () => getProduct(id),
   enabled: !!id,
 });
+
+export const useProductsQuery = () => useQuery(productsQueryOptions);
+
+export const useProductQuery = (id: string) => useQuery(productQueryOptions(id));
 
 export const useCreateProductMutation = () => {
   const queryClient = useQueryClient();

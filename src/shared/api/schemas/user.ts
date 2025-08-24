@@ -5,7 +5,7 @@ import { z } from 'zod';
  * This schema is used to validate user data throughout the application.
  */
 export const userSchema = z.object({
-  id: z.number(),
+  id: z.coerce.number(),
   email: z.string().email(),
   role: z.enum(['admin', 'user']),
 });

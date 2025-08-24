@@ -1,9 +1,6 @@
-import { queryClient } from '@/main';
-import { getUsers } from '@/entities/user/api';
+import { queryClient } from '@/shared/api/queryClient';
+import { usersQueryOptions } from '@/entities/user/queries';
 
 export const usersLoader = () => {
-  return queryClient.ensureQueryData({
-    queryKey: ['users'],
-    queryFn: getUsers,
-  });
+  return queryClient.ensureQueryData(usersQueryOptions);
 };

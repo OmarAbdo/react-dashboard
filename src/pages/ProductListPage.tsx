@@ -1,18 +1,6 @@
 import React from 'react';
-import { type Product } from '@/shared/api/schemas/product';
-import { Link } from 'react-router-dom';
 import { useProductsQuery } from '@/entities/product/queries';
-
-const ProductCard = ({ product }: { product: Product }) => (
-  <div className="border rounded-lg p-4 shadow-md">
-    <h2 className="text-xl font-bold">{product.name}</h2>
-    <p>{product.description}</p>
-    <p className="font-bold">${product.price}</p>
-    <Link to={`/products/${product.id}`} className="text-blue-500 hover:underline">
-      View Details
-    </Link>
-  </div>
-);
+import { ProductCard } from '@/entities/product/ui/ProductCard';
 
 export const ProductListPage = () => {
   const { data: products, error, isLoading } = useProductsQuery();

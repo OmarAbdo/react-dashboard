@@ -5,5 +5,5 @@ import axios from 'axios';
  * The base URL is set to the mock API endpoint.
  */
 export const api = axios.create({
-  baseURL: 'http://localhost:3001/api',
+  baseURL: 'http://localhost:3000/',
 });

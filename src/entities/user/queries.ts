@@ -3,10 +3,12 @@ import { useLoggingMutation } from '@/shared/lib/useLoggingMutation';
 import { getUsers, createUser, updateUser, deleteUser } from './api';
 import type { User } from '@/shared/api/schemas/user';
 
-export const useUsersQuery = () => useQuery({
+export const usersQueryOptions = {
   queryKey: ['users'],
   queryFn: getUsers,
-});
+};
+
+export const useUsersQuery = () => useQuery(usersQueryOptions);
 
 export const useCreateUserMutation = () => {
   const queryClient = useQueryClient();
