@@ -1,21 +1,10 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/shared/api';
-import { productSchema } from '@/shared/api/schemas/product';
 import { useParams, Link } from 'react-router-dom';
-
-const fetchProduct = async (id: string) => {
-  const { data } = await api.get(`/products/${id}`);
-  return productSchema.parse(data);
-};
+import { useProductQuery } from '@/entities/product/queries';
 
 export const ProductDetailPage = () => {
   const { id } = useParams<{ id: string }>();
-  const { data: product, error, isLoading } = useQuery({
-    queryKey: ['product', id],
-    queryFn: () => fetchProduct(id!),
-    enabled: !!id,
-  });
+  const { data: product, error, isLoading } = useProductQuery(id!);
 
   if (isLoading) return <div>Loading...</div>;
   if (error) return <div>An error occurred: {error.message}</div>;

@@ -1,13 +1,7 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/shared/api';
-import { productsSchema, type Product } from '@/shared/api/schemas/product';
+import { type Product } from '@/shared/api/schemas/product';
 import { Link } from 'react-router-dom';
-
-const fetchProducts = async () => {
-  const { data } = await api.get('/products');
-  return productsSchema.parse(data);
-};
+import { useProductsQuery } from '@/entities/product/queries';
 
 const ProductCard = ({ product }: { product: Product }) => (
   <div className="border rounded-lg p-4 shadow-md">
@@ -21,10 +15,7 @@ const ProductCard = ({ product }: { product: Product }) => (
 );
 
 export const ProductListPage = () => {
-  const { data: products, error, isLoading } = useQuery({
-    queryKey: ['products'],
-    queryFn: fetchProducts,
-  });
+  const { data: products, error, isLoading } = useProductsQuery();
 
   if (isLoading) return <div>Loading...</div>;
   if (error) return <div>An error occurred: {error.message}</div>;

@@ -1,30 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { z } from 'zod';
-import { api } from '@/shared/api';
-import { usersSchema, userSchema, type User } from '@/shared/api/schemas/user';
+import { userSchema, type User } from '@/shared/api/schemas/user';
 import { Button, Input, Modal } from '@/shared/ui';
-
-const fetchUsers = async () => {
-  const { data } = await api.get('/users');
-  return usersSchema.parse(data);
-};
-
-const deleteUser = async (id: number) => {
-  await api.delete(`/users/${id}`);
-};
-
-const createUser = async (user: Omit<User, 'id'>) => {
-  const { data } = await api.post('/users', user);
-  return userSchema.parse(data);
-};
-
-const updateUser = async (user: User) => {
-  const { data } = await api.put(`/users/${user.id}`, user);
-  return userSchema.parse(data);
-};
+import {
+  useUsersQuery,
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useDeleteUserMutation,
+} from '@/entities/user/queries';
 
 const userFormSchema = userSchema.omit({ id: true });
 type UserFormInputs = z.infer<typeof userFormSchema>;
@@ -33,76 +19,21 @@ export const UserManagementPage = () => {
   const [isCreateModalOpen, setCreateModalOpen] = useState(false);
   const [isEditModalOpen, setEditModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const queryClient = useQueryClient();
   const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<UserFormInputs>({
     resolver: zodResolver(userFormSchema),
   });
 
-  const { data: users, error, isLoading } = useQuery({
-    queryKey: ['users'],
-    queryFn: fetchUsers,
-  });
+  const { data: users, error, isLoading } = useUsersQuery();
+  const createMutation = useCreateUserMutation();
+  const updateMutation = useUpdateUserMutation();
+  const deleteMutation = useDeleteUserMutation();
 
-  const deleteMutation = useMutation({
-    mutationFn: deleteUser,
-    onMutate: async (deletedUserId) => {
-      await queryClient.cancelQueries({ queryKey: ['users'] });
-      const previousUsers = queryClient.getQueryData<User[]>(['users']);
-      queryClient.setQueryData<User[]>(['users'], (old) =>
-        old?.filter((user) => user.id !== deletedUserId)
-      );
-      return { previousUsers };
-    },
-    onError: (err, variables, context) => {
-      if (context?.previousUsers) {
-        queryClient.setQueryData<User[]>(['users'], context.previousUsers);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
-    },
-  });
+  const parentRef = useRef<HTMLDivElement>(null);
 
-  const createMutation = useMutation({
-    mutationFn: createUser,
-    onMutate: async (newUser) => {
-      await queryClient.cancelQueries({ queryKey: ['users'] });
-      const previousUsers = queryClient.getQueryData<User[]>(['users']);
-      queryClient.setQueryData<User[]>(['users'], (old) =>
-        old ? [...old, { ...newUser, id: Date.now() }] : []
-      );
-      return { previousUsers };
-    },
-    onError: (err, variables, context) => {
-      if (context?.previousUsers) {
-        queryClient.setQueryData<User[]>(['users'], context.previousUsers);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: updateUser,
-    onMutate: async (updatedUser) => {
-      await queryClient.cancelQueries({ queryKey: ['users'] });
-      const previousUsers = queryClient.getQueryData<User[]>(['users']);
-      queryClient.setQueryData<User[]>(['users'], (old) =>
-        old?.map((user) =>
-          user.id === updatedUser.id ? updatedUser : user
-        )
-      );
-      return { previousUsers };
-    },
-    onError: (err, variables, context) => {
-      if (context?.previousUsers) {
-        queryClient.setQueryData<User[]>(['users'], context.previousUsers);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['users'] });
-    },
+  const rowVirtualizer = useVirtualizer({
+    count: users?.length ?? 0,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 50,
   });
 
   useEffect(() => {
@@ -113,17 +44,23 @@ export const UserManagementPage = () => {
   }, [selectedUser, setValue]);
 
   const onCreateSubmit = (data: UserFormInputs) => {
-    createMutation.mutate(data);
-    reset();
-    setCreateModalOpen(false);
+    createMutation.mutate(data, {
+      onSuccess: () => {
+        reset();
+        setCreateModalOpen(false);
+      },
+    });
   };
 
   const onEditSubmit = (data: UserFormInputs) => {
     if (selectedUser) {
-      updateMutation.mutate({ ...data, id: selectedUser.id });
-      reset();
-      setEditModalOpen(false);
-      setSelectedUser(null);
+      updateMutation.mutate({ ...data, id: selectedUser.id }, {
+        onSuccess: () => {
+          reset();
+          setEditModalOpen(false);
+          setSelectedUser(null);
+        },
+      });
     }
   };
 
@@ -178,7 +115,7 @@ export const UserManagementPage = () => {
         </form>
       </Modal>
 
-      <div className="bg-white shadow-md rounded">
+      <div ref={parentRef} className="bg-white shadow-md rounded h-[600px] overflow-auto">
         <table className="min-w-full table-auto">
           <thead>
             <tr className="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
@@ -188,32 +125,47 @@ export const UserManagementPage = () => {
               <th className="py-3 px-6 text-center">Actions</th>
             </tr>
           </thead>
-          <tbody className="text-gray-600 text-sm font-light">
-            {users?.map((user) => (
-              <tr key={user.id} className="border-b border-gray-200 hover:bg-gray-100">
-                <td className="py-3 px-6 text-left whitespace-nowrap">{user.id}</td>
-                <td className="py-3 px-6 text-left">{user.email}</td>
-                <td className="py-3 px-6 text-center">{user.role}</td>
-                <td className="py-3 px-6 text-center">
-                  <div className="flex item-center justify-center">
-                    <Button
-                      onClick={() => openEditModal(user)}
-                      size="small"
-                      className="mr-2"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      onClick={() => deleteMutation.mutate(user.id)}
-                      variant="secondary"
-                      size="small"
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+          <tbody style={{ height: `${rowVirtualizer.getTotalSize()}px` }} className="text-gray-600 text-sm font-light relative">
+            {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+              const user = users?.[virtualItem.index];
+              if (!user) return null;
+              return (
+                <tr
+                  key={virtualItem.key}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: `${virtualItem.size}px`,
+                    transform: `translateY(${virtualItem.start}px)`,
+                  }}
+                  className="border-b border-gray-200 hover:bg-gray-100"
+                >
+                  <td className="py-3 px-6 text-left whitespace-nowrap">{user.id}</td>
+                  <td className="py-3 px-6 text-left">{user.email}</td>
+                  <td className="py-3 px-6 text-center">{user.role}</td>
+                  <td className="py-3 px-6 text-center">
+                    <div className="flex item-center justify-center">
+                      <Button
+                        onClick={() => openEditModal(user)}
+                        size="small"
+                        className="mr-2"
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        onClick={() => deleteMutation.mutate(user.id)}
+                        variant="secondary"
+                        size="small"
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

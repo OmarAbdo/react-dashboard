@@ -1,30 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { z } from 'zod';
-import { api } from '@/shared/api';
-import { productsSchema, productSchema, type Product } from '@/shared/api/schemas/product';
+import { productSchema, type Product } from '@/shared/api/schemas/product';
 import { Button, Input, Modal } from '@/shared/ui';
-
-const fetchProducts = async () => {
-  const { data } = await api.get('/products');
-  return productsSchema.parse(data);
-};
-
-const deleteProduct = async (id: number) => {
-  await api.delete(`/products/${id}`);
-};
-
-const createProduct = async (product: Omit<Product, 'id'>) => {
-  const { data } = await api.post('/products', product);
-  return productSchema.parse(data);
-};
-
-const updateProduct = async (product: Product) => {
-  const { data } = await api.put(`/products/${product.id}`, product);
-  return productSchema.parse(data);
-};
+import {
+  useProductsQuery,
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
+} from '@/entities/product/queries';
 
 const productFormSchema = productSchema.omit({ id: true });
 type ProductFormInputs = z.infer<typeof productFormSchema>;
@@ -33,76 +19,21 @@ export const ProductManagementPage = () => {
   const [isCreateModalOpen, setCreateModalOpen] = useState(false);
   const [isEditModalOpen, setEditModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const queryClient = useQueryClient();
   const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<ProductFormInputs>({
     resolver: zodResolver(productFormSchema),
   });
 
-  const { data: products, error, isLoading } = useQuery({
-    queryKey: ['products'],
-    queryFn: fetchProducts,
-  });
+  const { data: products, error, isLoading } = useProductsQuery();
+  const createMutation = useCreateProductMutation();
+  const updateMutation = useUpdateProductMutation();
+  const deleteMutation = useDeleteProductMutation();
 
-  const deleteMutation = useMutation({
-    mutationFn: deleteProduct,
-    onMutate: async (deletedProductId) => {
-      await queryClient.cancelQueries({ queryKey: ['products'] });
-      const previousProducts = queryClient.getQueryData<Product[]>(['products']);
-      queryClient.setQueryData<Product[]>(['products'], (old) =>
-        old?.filter((product) => product.id !== deletedProductId)
-      );
-      return { previousProducts };
-    },
-    onError: (err, variables, context) => {
-      if (context?.previousProducts) {
-        queryClient.setQueryData<Product[]>(['products'], context.previousProducts);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-    },
-  });
+  const parentRef = useRef<HTMLDivElement>(null);
 
-  const createMutation = useMutation({
-    mutationFn: createProduct,
-    onMutate: async (newProduct) => {
-      await queryClient.cancelQueries({ queryKey: ['products'] });
-      const previousProducts = queryClient.getQueryData<Product[]>(['products']);
-      queryClient.setQueryData<Product[]>(['products'], (old) =>
-        old ? [...old, { ...newProduct, id: Date.now() }] : []
-      );
-      return { previousProducts };
-    },
-    onError: (err, variables, context) => {
-      if (context?.previousProducts) {
-        queryClient.setQueryData<Product[]>(['products'], context.previousProducts);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: updateProduct,
-    onMutate: async (updatedProduct) => {
-      await queryClient.cancelQueries({ queryKey: ['products'] });
-      const previousProducts = queryClient.getQueryData<Product[]>(['products']);
-      queryClient.setQueryData<Product[]>(['products'], (old) =>
-        old?.map((product) =>
-          product.id === updatedProduct.id ? updatedProduct : product
-        )
-      );
-      return { previousProducts };
-    },
-    onError: (err, variables, context) => {
-      if (context?.previousProducts) {
-        queryClient.setQueryData<Product[]>(['products'], context.previousProducts);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-    },
+  const rowVirtualizer = useVirtualizer({
+    count: products?.length ?? 0,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 50,
   });
 
   useEffect(() => {
@@ -114,17 +45,23 @@ export const ProductManagementPage = () => {
   }, [selectedProduct, setValue]);
 
   const onCreateSubmit = (data: ProductFormInputs) => {
-    createMutation.mutate(data);
-    reset();
-    setCreateModalOpen(false);
+    createMutation.mutate(data, {
+      onSuccess: () => {
+        reset();
+        setCreateModalOpen(false);
+      },
+    });
   };
 
   const onEditSubmit = (data: ProductFormInputs) => {
     if (selectedProduct) {
-      updateMutation.mutate({ ...data, id: selectedProduct.id });
-      reset();
-      setEditModalOpen(false);
-      setSelectedProduct(null);
+      updateMutation.mutate({ ...data, id: selectedProduct.id }, {
+        onSuccess: () => {
+          reset();
+          setEditModalOpen(false);
+          setSelectedProduct(null);
+        },
+      });
     }
   };
 
@@ -191,7 +128,7 @@ export const ProductManagementPage = () => {
         </form>
       </Modal>
 
-      <div className="bg-white shadow-md rounded">
+      <div ref={parentRef} className="bg-white shadow-md rounded h-[600px] overflow-auto">
         <table className="min-w-full table-auto">
           <thead>
             <tr className="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
@@ -201,32 +138,47 @@ export const ProductManagementPage = () => {
               <th className="py-3 px-6 text-center">Actions</th>
             </tr>
           </thead>
-          <tbody className="text-gray-600 text-sm font-light">
-            {products?.map((product) => (
-              <tr key={product.id} className="border-b border-gray-200 hover:bg-gray-100">
-                <td className="py-3 px-6 text-left whitespace-nowrap">{product.id}</td>
-                <td className="py-3 px-6 text-left">{product.name}</td>
-                <td className="py-3 px-6 text-center">${product.price}</td>
-                <td className="py-3 px-6 text-center">
-                  <div className="flex item-center justify-center">
-                    <Button
-                      onClick={() => openEditModal(product)}
-                      size="small"
-                      className="mr-2"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      onClick={() => deleteMutation.mutate(product.id)}
-                      variant="secondary"
-                      size="small"
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+          <tbody style={{ height: `${rowVirtualizer.getTotalSize()}px` }} className="text-gray-600 text-sm font-light relative">
+            {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+              const product = products?.[virtualItem.index];
+              if (!product) return null;
+              return (
+                <tr
+                  key={virtualItem.key}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: `${virtualItem.size}px`,
+                    transform: `translateY(${virtualItem.start}px)`,
+                  }}
+                  className="border-b border-gray-200 hover:bg-gray-100"
+                >
+                  <td className="py-3 px-6 text-left whitespace-nowrap">{product.id}</td>
+                  <td className="py-3 px-6 text-left">{product.name}</td>
+                  <td className="py-3 px-6 text-center">${product.price}</td>
+                  <td className="py-3 px-6 text-center">
+                    <div className="flex item-center justify-center">
+                      <Button
+                        onClick={() => openEditModal(product)}
+                        size="small"
+                        className="mr-2"
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        onClick={() => deleteMutation.mutate(product.id)}
+                        variant="secondary"
+                        size="small"
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
